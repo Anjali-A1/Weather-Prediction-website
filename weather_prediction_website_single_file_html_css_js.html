@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>WeatherLab — Simple Weather Prediction Website</title>
+  <meta name="description" content="Single-file weather app using HTML, CSS and JavaScript (OpenWeatherMap)." />
+
+  <style>
+    :root{
+      --bg:#0f1724; /* deep navy */
+      --card:#0b1220;
+      --muted:#98a0b3;
+      --accent:#60a5fa;
+      --glass: rgba(255,255,255,0.04);
+      --glass-2: rgba(255,255,255,0.02);
+      --success: #34d399;
+      --danger: #fb7185;
+      --radius: 14px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#071024);color:#e6eef8}
+
+    .app{
+      min-height:100vh;display:grid;place-items:center;padding:28px;
+    }
+
+    .container{
+      width:100%;max-width:980px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:var(--radius);padding:18px;box-shadow: 0 10px 30px rgba(2,6,23,0.6);border:1px solid var(--glass-2);
+      display:grid;grid-template-columns: 360px 1fr;gap:18px;align-items:start;
+    }
+
+    /* left column: controls & quick info */
+    .panel{background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);padding:18px;border-radius:12px;border:1px solid var(--glass);
+      display:flex;flex-direction:column;gap:12px}
+
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7dd3fc);display:grid;place-items:center;font-weight:700;color:#02203a}
+    .brand h1{font-size:18px;margin:0}
+    .brand p{margin:0;font-size:12px;color:var(--muted)}
+
+    .search-row{display:flex;gap:8px}
+    .search-row input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--glass);background:transparent;color:inherit}
+    .btn{padding:10px 14px;border-radius:10px;border:none;background:linear-gradient(90deg,var(--accent),#38bdf8);color:#02203a;font-weight:600;cursor:pointer}
+    .btn.secondary{background:transparent;border:1px solid var(--glass);color:var(--muted);}
+
+    .quick{display:flex;flex-direction:column;gap:8px}
+    .meta{font-size:13px;color:var(--muted)}
+
+    .toggle-row{display:flex;gap:8px;align-items:center}
+    .chip{padding:6px 10px;border-radius:999px;border:1px solid var(--glass);font-size:13px;color:var(--muted);cursor:pointer}
+    .chip.active{background:rgba(255,255,255,0.02);color:var(--accent);border-color:var(--accent)}
+
+    /* right: main weather card */
+    .main-card{padding:20px;border-radius:12px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid var(--glass);display:flex;flex-direction:column;gap:14px}
+
+    .current{display:flex;align-items:center;justify-content:space-between}
+    .left-info{display:flex;gap:14px;align-items:center}
+    .icon-wrap{width:96px;height:96px;border-radius:14px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);display:grid;place-items:center}
+    .temp{font-size:44px;font-weight:700}
+    .desc{font-size:15px;color:var(--muted)}
+
+    .stats{display:flex;gap:12px;flex-wrap:wrap}
+    .stat{padding:10px;border-radius:10px;background:var(--glass);min-width:110px;text-align:center}
+    .stat b{display:block;font-size:16px}
+    .forecast{display:flex;gap:10px;overflow:auto;padding-bottom:6px}
+    .day{min-width:92px;padding:10px;border-radius:10px;background:transparent;border:1px solid var(--glass);text-align:center}
+
+    footer{font-size:12px;color:var(--muted);text-align:center;margin-top:6px}
+
+    /* responsive */
+    @media (max-width:880px){.container{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="container" role="application">
+      <div class="panel" aria-label="controls">
+        <div class="brand">
+          <div class="logo">WL</div>
+          <div>
+            <h1>WeatherLab</h1>
+            <p>Fast, offline-cached current + 7-day forecast</p>
+          </div>
+        </div>
+
+        <div class="search-row">
+          <input id="q" placeholder="Enter city, e.g. Mumbai" aria-label="city-search-input" />
+          <button id="searchBtn" class="btn">Search</button>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between">
+          <div class="meta">Detected location: <span id="detected" style="color:var(--accent)">—</span></div>
+          <button id="locBtn" class="btn secondary">Use my location</button>
+        </div>
+
+        <div class="quick">
+          <div class="meta">Units</div>
+          <div id="unitToggle" class="toggle-row">
+            <div class="chip active" data-unit="metric">Celsius</div>
+            <div class="chip" data-unit="imperial">Fahrenheit</div>
+          </div>
+
+          <div style="margin-top:8px">
+            <div class="meta">Cached data</div>
+            <div style="display:flex;gap:8px;margin-top:6px">
+              <button id="clearCache" class="btn secondary">Clear cache</button>
+              <button id="useCache" class="btn secondary">Show cache</button>
+            </div>
+          </div>
+
+          <div style="margin-top:8px" class="meta">Notes</div>
+          <ul style="margin:6px 0 0 16px;color:var(--muted);font-size:13px">
+            <li>Replace <code>YOUR_API_KEY</code> in the code with an OpenWeatherMap API key.</li>
+            <li>Geolocation will ask your browser permission.</li>
+            <li>Data is cached for 10 minutes to reduce API calls.</li>
+          </ul>
+        </div>
+
+        <div style="margin-top:auto">
+          <div style="font-size:12px;color:var(--muted)">Built with vanilla HTML/CSS/JS • No frameworks</div>
+        </div>
+      </div>
+
+      <div class="main-card" id="mainCard">
+        <div class="current">
+          <div class="left-info">
+            <div class="icon-wrap" id="iconWrap" aria-hidden="true">
+              <!-- svg icon injected here -->
+            </div>
+            <div>
+              <div class="temp" id="temperature">—°</div>
+              <div class="desc" id="description">No data</div>
+              <div class="meta" id="place">—</div>
+            </div>
+          </div>
+
+          <div style="text-align:right">
+            <div class="meta">Feels like</div>
+            <div style="font-weight:700" id="feels">—°</div>
+            <div style="height:6px"></div>
+            <div class="meta" id="updated">Updated: —</div>
+          </div>
+        </div>
+
+        <div class="stats" id="stats">
+          <!-- humidity, wind, pressure, sunrise/sunset -->
+        </div>
+
+        <div>
+          <h3 style="margin:0 0 8px 0">7-day forecast</h3>
+          <div class="forecast" id="forecast"></div>
+        </div>
+
+        <footer>
+          Data from OpenWeatherMap • Demo only. Replace the API key to use live data.
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  // -------------------------
+  // WeatherLab Single-file JS
+  // -------------------------
+  // Instructions: Replace API_KEY with your OpenWeatherMap API key.
+  // Get one at: https://openweathermap.org/api
+
+  const API_KEY = 'YOUR_API_KEY'; // <-- REPLACE THIS
+  const CACHE_TTL = 10 * 60 * 1000; // 10 minutes
+
+  const qInput = document.getElementById('q');
+  const searchBtn = document.getElementById('searchBtn');
+  const locBtn = document.getElementById('locBtn');
+  const detected = document.getElementById('detected');
+  const temperature = document.getElementById('temperature');
+  const description = document.getElementById('description');
+  const place = document.getElementById('place');
+  const feels = document.getElementById('feels');
+  const iconWrap = document.getElementById('iconWrap');
+  const updated = document.getElementById('updated');
+  const stats = document.getElementById('stats');
+  const forecastEl = document.getElementById('forecast');
+  const unitToggle = document.getElementById('unitToggle');
+  const chips = Array.from(document.querySelectorAll('.chip'));
+  const clearCacheBtn = document.getElementById('clearCache');
+  const useCacheBtn = document.getElementById('useCache');
+
+  let unit = 'metric';
+
+  // helpers
+  function formatTime(ts, tzOffsetSeconds){
+    const d = new Date((ts + tzOffsetSeconds) * 1000);
+    return d.toLocaleString();
+  }
+
+  function getCacheKey(q, u){ return `wl:${q}:${u}` }
+
+  function saveToCache(key, data){
+    const payload = {storedAt:Date.now(), data};
+    localStorage.setItem(key, JSON.stringify(payload));
+  }
+  function readFromCache(key){
+    try{const p=JSON.parse(localStorage.getItem(key));if(!p) return null; if(Date.now()-p.storedAt > CACHE_TTL) {localStorage.removeItem(key); return null;} return p.data}catch(e){return null}
+  }
+
+  // Build nice inline SVG icons (sun, cloud, rain) — fallback for network icons
+  function weatherIcon(svgCode, label){
+    iconWrap.innerHTML = '';
+    iconWrap.insertAdjacentHTML('beforeend', `<div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div aria-hidden="true">${svgCode}</div><div style="font-size:13px;color:var(--muted)">${label}</div></div>`);
+  }
+
+  const ICONS = {
+    Clear: `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="4" stroke="url(#g)" stroke-width="1.5" fill="#ffd166"/></svg>`,
+    Clouds: `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 16a4 4 0 014-4h1" stroke="#cbd5e1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 15a4 4 0 00-4-4h-1" stroke="#94a3b8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+    Rain: `<svg width="56" height="56" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 16a4 4 0 014-4h9" stroke="#9ca3af" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 19v2M12 19v2M16 19v2" stroke="#60a5fa" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  }
+
+  function showData(payload, qLabel){
+    const {current, daily, timezone_offset, name, sys, weatherSummary} = payload;
+    const tz = timezone_offset || 0;
+    place.textContent = `${qLabel || name}, ${sys?.country || ''}`.trim();
+    const tempUnit = unit === 'metric' ? '°C' : '°F';
+    temperature.textContent = `${Math.round(current.temp)}${tempUnit}`;
+    description.textContent = `${current.weather[0].description}`;
+    feels.textContent = `${Math.round(current.feels_like)}${tempUnit}`;
+    updated.textContent = `Updated: ${new Date().toLocaleString()}`;
+
+    // icon
+    const main = current.weather[0].main;
+    const iconSvg = ICONS[main] || ICONS.Clear;
+    weatherIcon(iconSvg, current.weather[0].main);
+
+    // stats
+    stats.innerHTML = '';
+    const items = [
+      {k:'Humidity', v: current.humidity + '%'},
+      {k:'Wind', v: `${current.wind_speed} ${unit==='metric'?'m/s':'mph'}`},
+      {k:'Pressure', v: `${current.pressure} hPa`},
+      {k:'Sunrise', v: formatTime(sys.sunrise, tz)},
+      {k:'Sunset', v: formatTime(sys.sunset, tz)}
+    ];
+    for(const it of items){
+      const el = document.createElement('div'); el.className='stat'; el.innerHTML = `<div style="color:var(--muted)">${it.k}</div><b>${it.v}</b>`; stats.appendChild(el);
+    }
+
+    // forecast (daily) — show 7 days
+    forecastEl.innerHTML = '';
+    daily.slice(0,7).forEach(day=>{
+      const d = new Date((day.dt + (timezone_offset||0))*1000);
+      const label = d.toLocaleDateString(undefined,{weekday:'short'});
+      const ic = day.weather[0].main;
+      const iconSvg = ICONS[ic] || ICONS.Clouds;
+      const el = document.createElement('div'); el.className='day';
+      el.innerHTML = `<div style="font-size:13px;color:var(--muted)">${label}</div><div style="margin:8px 0">${iconSvg}</div><div style="font-weight:700">${Math.round(day.temp.day)}${unit==='metric'?'°C':'°F'}</div><div style="color:var(--muted);font-size:13px">${day.weather[0].main}</div>`;
+      forecastEl.appendChild(el);
+    });
+  }
+
+  async function fetchByCoords(lat, lon, qLabel){
+    if(!API_KEY || API_KEY === 'YOUR_API_KEY'){
+      alert('Please replace YOUR_API_KEY with a valid OpenWeatherMap API key in the code.');
+      return;
+    }
+    const cacheKey = getCacheKey(`${lat.toFixed(2)},${lon.toFixed(2)}`, unit);
+    const cached = readFromCache(cacheKey);
+    if(cached){
+      showData(cached, qLabel);
+      detected.textContent = qLabel || `${lat.toFixed(2)},${lon.toFixed(2)}`;
+      return;
+    }
+
+    try{
+      // Call OneCall 3.0 / OneCall 2.5 — using the standard One Call endpoint
+      // We'll call the "onecall" endpoint to get current + daily forecast
+      const url = `https://api.openweathermap.org/data/2.5/onecall?lat=${lat}&lon=${lon}&exclude=minutely,hourly,alerts&units=${unit}&appid=${API_KEY}`;
+      const resp = await fetch(url);
+      if(!resp.ok) throw new Error('Error fetching weather');
+      const json = await resp.json();
+
+      // the onecall result doesn't include 'name' or 'sys', so fetch city name separately
+      const rev = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=${unit}&appid=${API_KEY}`);
+      const revJson = await rev.json();
+
+      const payload = {current: json.current, daily: json.daily, timezone_offset: json.timezone_offset, name: revJson.name, sys: revJson.sys};
+      saveToCache(cacheKey, payload);
+      showData(payload, qLabel);
+      detected.textContent = qLabel || revJson.name || `${lat.toFixed(2)},${lon.toFixed(2)}`;
+    }catch(err){
+      console.error(err);alert('Failed to fetch weather — check console for details');
+    }
+  }
+
+  async function fetchByCity(q){
+    if(!q) return alert('Enter a city name');
+    if(!API_KEY || API_KEY === 'YOUR_API_KEY'){
+      alert('Please replace YOUR_API_KEY with a valid OpenWeatherMap API key in the code.');
+      return;
+    }
+    const cacheKey = getCacheKey(q.toLowerCase(), unit);
+    const cached = readFromCache(cacheKey);
+    if(cached){ showData(cached, q); return; }
+
+    try{
+      // Get lat/lon by city name
+      const resp = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(q)}&units=${unit}&appid=${API_KEY}`);
+      if(!resp.ok) throw new Error('City not found');
+      const json = await resp.json();
+      const lat = json.coord.lat, lon = json.coord.lon;
+      // Reuse fetchByCoords to get full onecall data
+      await fetchByCoords(lat, lon, `${json.name}, ${json.sys.country}`);
+      saveToCache(cacheKey, readFromCache(getCacheKey(`${lat.toFixed(2)},${lon.toFixed(2)}`, unit)));
+    }catch(err){
+      console.error(err);alert('Failed to fetch city — '+err.message);
+    }
+  }
+
+  // event handlers
+  searchBtn.addEventListener('click', ()=> fetchByCity(qInput.value.trim()));
+  qInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') fetchByCity(qInput.value.trim()); });
+
+  locBtn.addEventListener('click', ()=>{
+    if(!navigator.geolocation) return alert('Geolocation not supported by your browser');
+    navigator.geolocation.getCurrentPosition(pos=>{
+      const {latitude, longitude} = pos.coords;
+      fetchByCoords(latitude, longitude, 'Your location');
+    }, err=>{alert('Unable to get location: '+err.message)});
+  });
+
+  // units toggle
+  chips.forEach(c=>c.addEventListener('click', ()=>{
+    chips.forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    unit = c.dataset.unit;
+    // refresh view if we have last searched data
+    const lastKey = localStorage.getItem('wl:lastSearch');
+    if(lastKey){
+      const cached = readFromCache(lastKey+':'+unit);
+      // to be simple: clear current UI and instruct user to refresh by searching again
+      // but we'll try to re-run last query if possible
+      const parsed = lastKey.split(':');
+      if(parsed.length===2){
+        const q = parsed[0];
+        // try fetch by city silently
+        fetchByCity(q);
+      }
+    }
+  }));
+
+  clearCacheBtn.addEventListener('click', ()=>{
+    // remove our keys
+    Object.keys(localStorage).forEach(k=>{ if(k.startsWith('wl:')) localStorage.removeItem(k); });
+    alert('Cache cleared');
+  });
+
+  useCacheBtn.addEventListener('click', ()=>{
+    const keys = Object.keys(localStorage).filter(k=>k.startsWith('wl:'));
+    if(!keys.length) return alert('No cached weather data');
+    const list = keys.map(k=>`• ${k}`).join('\n');
+    alert('Cached keys:\n'+list);
+  });
+
+  // On load, try to show cached or geolocate
+  (function init(){
+    // If user previously searched, try to show cached data
+    const last = Object.keys(localStorage).find(k=>k.startsWith('wl:'));
+    if(last){
+      const cached = readFromCache(last);
+      if(cached){ showData(cached, 'Cached'); detected.textContent = 'From cache'; return; }
+    }
+    // else, try geolocation silently
+    if(navigator.geolocation){
+      navigator.geolocation.getCurrentPosition(pos=>{
+        fetchByCoords(pos.coords.latitude, pos.coords.longitude, 'Your location');
+      }, ()=>{
+        // ignore error — wait for user input
+      }, {timeout:5000});
+    }
+  })();
+
+  </script>
+</body>
+</html>
